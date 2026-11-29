@@ -47,22 +47,34 @@ TCP 위에 UTF-8 텍스트를 사용합니다. 서버와 클라이언트가 보�
 
 | 기능 | 형식 및 예시 | 값의 의미 | 방향 | 전송 시점 | 수신 후 처리 |
 |---|---|---|---|---|---|
-| 방 만들기 | `/CREATE_ROOM room1 우리 방` | 방 ID, 방 이름(공백 가능, 30자까지) | 클라이언트 → 서버 | 새 방이 필요할 때 | ID 형식·중복 검사 후 방 생성, 만든 사람은 바로 입장 |
+| 방 만들기 | `/CREATE_ROOM room1 우리 방` | 방 ID, 방 이름(공백 가능, 30자까지) | 클라이언트 → 서버 | 새 방이 필요할 때 | ID 형식·중복·개수(50개) 검사 후 방 생성, 만든 사람은 바로 입장하고 방장이 됨 |
 | 방 생성 성공 | `/ROOM_CREATED room1 우리 방` | 방 ID, 방 이름 | 서버 → 요청자 | 방 생성 성공 시 | 콘솔 출력 |
-| 방 입장 | `/JOIN_ROOM room1` | 방 ID | 클라이언트 → 서버 | 있는 방에 들어갈 때 | 방 존재·중복 입장 검사 후 입장 |
+| 방 입장 | `/JOIN_ROOM room1` | 방 ID | 클라이언트 → 서버 | 있는 방에 들어갈 때 | 방 존재·중복 입장 검사 후 입장. 공지가 있으면 입장 성공 다음에 `/NOTICE`를 받음 |
 | 입장 성공 | `/JOIN_OK room1 우리 방` | 방 ID, 방 이름 | 서버 → 요청자 | 입장 성공 시 | 콘솔 출력 |
 | 입장 알림 | `/ROOM_JOINED room1 user2 테스터2` | 방 ID, 들어온 사람의 ID·닉네임 | 서버 → 방에 있던 다른 사람 | 누군가 입장했을 때 | 콘솔 출력 |
-| 방 나가기 | `/LEAVE_ROOM room1` | 방 ID | 클라이언트 → 서버 | 방에서 나갈 때 | 참여 여부 검사 후 퇴장. 방은 삭제되지 않음 |
+| 방 나가기 | `/LEAVE_ROOM room1` | 방 ID | 클라이언트 → 서버 | 방에서 나갈 때 | 참여 여부 검사 후 퇴장. 마지막 사람이 나가면 방도 없어짐 |
 | 퇴장 성공 | `/LEAVE_OK room1` | 방 ID | 서버 → 요청자 | 퇴장 성공 시 | 콘솔 출력 |
 | 퇴장 알림 | `/ROOM_LEFT room1 user2` | 방 ID, 나간 사람 ID | 서버 → 방에 남은 사람 | 나가거나 연결이 끊겼을 때 | 콘솔 출력 |
 | 채팅 요청 | `/CHAT room1 user1 안녕 하세요` | 방 ID, 발신자 ID, 본문 | 클라이언트 → 서버 | 방에서 말할 때 | 발신자·방·참여 여부 검사, 메시지에 번호를 붙여 저장 후 방 전체에 전달 |
 | 채팅 전달 | `/CHAT room1 1 user1 안녕 하세요` | 방 ID, **메시지 번호**, 발신자 ID, 본문 | 서버 → 방 전체(보낸 사람 포함) | 채팅 요청 처리 시 | 콘솔 출력. 읽음 요청에 이 번호를 사용 |
 | 읽음 요청 | `/READ_MESSAGE room1 1` | 방 ID, 메시지 번호 | 클라이언트 → 서버 | 메시지를 읽었을 때 | 참여 여부·메시지 존재 검사 후 읽음 처리. 이미 읽었으면 응답 없음 |
 | 읽음 알림 | `/MESSAGE_READ room1 1 user2 1` | 방 ID, 메시지 번호, 읽은 사람 ID, 아직 안 읽은 사람 수 | 서버 → 방 전체 | 처음 읽음 처리됐을 때 | 콘솔 출력 |
+| 메시지 삭제 요청 | `/DELETE_MESSAGE room1 2` | 방 ID, 메시지 번호 | 클라이언트 → 서버 | 내 메시지를 지울 때 | 참여 여부·존재·보낸 사람 일치 검사 후 삭제 |
+| 메시지 삭제 알림 | `/MESSAGE_DELETED room1 2 user2` | 방 ID, 메시지 번호, 지운 사람 ID | 서버 → 방 전체 | 메시지가 삭제됐을 때 | 현재 콘솔에 삭제 알림 출력 |
+| 방 삭제 요청 | `/DELETE_ROOM room1` | 방 ID | 클라이언트 → 서버 | 방장이 방을 없앨 때 | 참여 여부·방장 검사 후 방 삭제 |
+| 방 삭제 알림 | `/ROOM_DELETED room1 user1` | 방 ID, 지운 사람 ID | 서버 → 방 안 모든 사람 | 방이 삭제됐을 때 | 현재 콘솔에 방 삭제 알림 출력 |
+| 공지 등록 | `/SET_NOTICE room1 시험 공지입니다` | 방 ID, 공지 내용(공백 가능, 100자까지) | 클라이언트 → 서버 | 방장이 공지를 올릴 때 | 참여 여부·방장 검사 후 저장. 내용 없이 `/SET_NOTICE room1`만 보내면 공지 삭제 |
+| 공지 알림 | `/NOTICE room1 user1 시험 공지입니다` | 방 ID, 올린 사람 ID, 공지 내용 | 서버 → 방 전체, 새로 입장한 사람 | 공지 등록 시, 입장 직후 | 현재 콘솔에 공지 출력 |
+| 공지 삭제 알림 | `/NOTICE_CLEARED room1 user1` | 방 ID, 지운 사람 ID | 서버 → 방 전체 | 공지가 지워졌을 때 | 현재 콘솔에 공지 삭제 알림 출력 |
+| 이모티콘 전송 요청 | `/EMOTICON_SEND room1 E01` | 방 ID, 이모티콘 ID | 클라이언트 → 서버 | 산 이모티콘을 방에 보낼 때 | 참여 여부·이모티콘 존재·구매 여부 검사 후 일반 메시지처럼 번호를 붙여 저장하고 방 전체에 전달 |
+| 이모티콘 전달 | `/EMOTICON room1 4 user1 E01 😀` | 방 ID, 메시지 번호, 보낸 사람 ID, 이모티콘 ID, 이모티콘 기호 | 서버 → 방 전체(보낸 사람 포함) | 이모티콘 전송 요청 처리 시 | 현재 콘솔에 기호 포함 응답 출력. 번호로 읽음·삭제 가능 |
+| 방 목록 요청 | `/ROOM_LIST` | 없음 | 클라이언트 → 서버 | 입장할 방을 고를 때 | 입장하지 않아도 가능 |
+| 방 정보 | `/ROOM_INFO room1 3 user1 우리 방` | 방 ID, 참여자 수, 방장 ID, 방 이름(마지막, 공백 가능) | 서버 → 요청자 | 방 목록 요청 처리 시 | 방마다 한 줄. 목록에 추가 |
+| 방 목록 끝 | `/ROOM_LIST_END 2` | 방 개수 | 서버 → 요청자 | 방 정보를 모두 보낸 뒤 | 목록 표시 완료 |
 
-메시지 번호는 방마다 1부터 늘어나며, 방마다 최근 200개만 보관합니다. 200개를 넘어 지워진 메시지의 읽음 요청은 `MESSAGE_NOT_FOUND`입니다. 보낸 사람은 자기 메시지를 이미 읽은 것으로 계산합니다. 연결이 끊기면 들어가 있던 모든 방에서 빠지며 `/ROOM_LEFT`가 `/USER_LIST`보다 먼저 전달됩니다. 방에 사람이 없어져도 방은 남아 있고, 삭제(`DELETE_ROOM`)와 메시지 삭제(`DELETE_MESSAGE`)는 아직 `NOT_IMPLEMENTED`입니다.
+메시지 번호는 방마다 1부터 늘어나며, 방마다 최근 200개만 보관합니다. 200개를 넘어 지워진 메시지의 읽음 요청은 `MESSAGE_NOT_FOUND`입니다. 보낸 사람은 자기 메시지를 이미 읽은 것으로 계산합니다. 연결이 끊기면 들어가 있던 모든 방에서 빠지며 `/ROOM_LEFT`가 `/USER_LIST`보다 먼저 전달됩니다. 모든 방 요청(채팅·읽음·삭제·공지)은 그 방에 들어가 있어야 하고, 방 삭제와 공지는 방을 만든 사람(방장)만 할 수 있습니다. 방은 최대 50개이며, 방에 사람이 없어지면(마지막 사람이 나가거나 연결이 끊기면) 방도 없어집니다. 번호가 붙은 `/CHAT` 전달 줄이 8192자를 넘으면 메시지를 저장하기 전에 `BAD_REQUEST`로 거부하므로 번호가 비지 않습니다. 지운 메시지의 읽음·삭제 요청은 `MESSAGE_NOT_FOUND`입니다. 입장하기 전에 올라온 메시지는 입장한 사람이 읽은 것으로 처리되어 안 읽은 사람 수에 포함되지 않습니다. 안 읽은 사람 수는 `/MESSAGE_READ`가 올 때 서버가 다시 계산해 보내며, 누군가 나가도 새 읽음 알림이 오기 전까지 화면의 숫자는 그대로입니다.
 
-방 관련 오류 코드는 `DUPLICATE_ROOM`, `ROOM_NOT_FOUND`, `ALREADY_IN_ROOM`, `NOT_IN_ROOM`, `MESSAGE_NOT_FOUND`입니다.
+방 관련 오류 코드는 `DUPLICATE_ROOM`, `ROOM_LIMIT`(방 50개 초과), `ROOM_NOT_FOUND`, `ALREADY_IN_ROOM`, `NOT_IN_ROOM`, `MESSAGE_NOT_FOUND`, `FORBIDDEN`(방장이나 보낸 사람이 아님), `EMOTICON_NOT_FOUND`(없는 이모티콘), `EMOTICON_NOT_OWNED`(구매하지 않은 이모티콘)입니다.
 
 ## B·C 연결 지점
 
@@ -71,12 +83,101 @@ TCP 위에 UTF-8 텍스트를 사용합니다. 서버와 클라이언트가 보�
 | CREATE_ROOM | RoomManager.createRoom | 구현 |
 | JOIN_ROOM | RoomManager.joinRoom | 구현 |
 | LEAVE_ROOM | RoomManager.leaveRoom | 구현 |
-| DELETE_ROOM | RoomManager.deleteRoom | B 구현 예정 |
+| DELETE_ROOM | RoomManager.deleteRoom | 구현 |
 | CHAT | RoomManager.chat | 구현(메시지 번호 포함 전달) |
-| DELETE_MESSAGE | RoomManager.deleteMessage | B 구현 예정 |
+| DELETE_MESSAGE | RoomManager.deleteMessage | 구현 |
 | READ_MESSAGE | RoomManager.readMessage | 구현 |
-| GAME_RECORD, COIN_UPDATE, EMOTICON_SEND | GameService.handle | C 구현 예정 |
+| SET_NOTICE | RoomManager.setNotice | 구현 |
+| ROOM_LIST | RoomManager.listRooms | 구현 |
+| GAME_LIST, GAME_RPS, GAME_CHAM | GameService.handle | 구현 |
+| GAME_BASKET_START, GAME_BASKET_STATUS, GAME_BASKET_SHOOT, GAME_BASKET_QUIT | GameService.handle | 구현 |
+| GAME_RECORD, COIN_BALANCE | GameService.handle | 구현 |
+| COIN_UPDATE | GameService.handle | 클라이언트 요청 차단 |
+| EMOTICON_LIST, EMOTICON_BUY, EMOTICON_MY | GameService.handle | 구현 및 TCP 구매 검증 |
+| EMOTICON_SEND | RoomManager.sendEmoticon (구매 여부는 GameService.getEmoticonService로 확인) | B·C 통합 구현, C 확인 필요 |
 
-모든 요청에는 `/`를 붙입니다. CHAT 형식은 합의 예시인 `/CHAT room1 user1 안녕 하세요`를 따릅니다. 서버는 senderId가 로그인 ID와 일치하는지 확인합니다. 방 존재 여부와 참여자 여부 검사, 방 안 전달은 B가 구현했습니다. 나머지 B·C 명령어의 인자와 성공 응답은 각 담당자가 합의 후 이 문서에 추가합니다. 현재는 성공을 가장하지 않고 `NOT_IMPLEMENTED`를 반환합니다.
+## 게임·코인·이모티콘 메시지 (C 담당)
 
-코인 증가는 추후 C가 서버에서 검증한 게임 결과를 근거로 처리해야 합니다. 현재 COIN_UPDATE는 클라이언트가 잔액을 변경하는 기능을 제공하지 않습니다.
+### 미니게임 메시지
+
+| 기능 | 형식 및 예시 | 값의 의미 | 방향 | 전송 시점 | 수신 후 처리 |
+|---|---|---|---|---|---|
+| 게임 목록 요청 | `/GAME_LIST` | 인자 없음 | 클라이언트 → 서버 | 게임 목록 조회 시 | 게임 목록 반환 |
+| 게임 목록 응답 | `/GAME_LIST RPS BASKETBALL CHAMCHAMCHAM` | 게임 종류 | 서버 → 요청자 | 목록 요청 처리 후 | 콘솔 출력 |
+| 가위바위보 | `/GAME_RPS ROCK` | ROCK, PAPER, SCISSORS | 클라이언트 → 서버 | 사용자가 선택할 때 | 서버에서 승패 판정 |
+| 참참참 | `/GAME_CHAM LEFT` | LEFT, RIGHT | 클라이언트 → 서버 | 방향 선택 시 | 서버에서 회피 여부 판정 |
+| 게임 결과 | `/GAME_RESULT RPS ROCK SCISSORS WIN` | 게임 종류, 사용자 선택, 서버 선택, 결과 | 서버 → 요청자 | 게임 판정 후 | 콘솔 출력 |
+| 연승 알림 | `/GAME_STREAK RPS 1` | 게임 종류, 현재 연승 횟수 | 서버 → 요청자 | 가위바위보·참참참 판정 후 | 콘솔 출력 |
+| 농구 시작 | `/GAME_BASKET_START` | 인자 없음 | 클라이언트 → 서버 | 게임 시작 시 | 사용자별 게임 상태 생성 |
+| 농구 시작 응답 | `/GAME_BASKET_READY 5 65 80 4000` | 슛 횟수, 성공 구간 시작·끝, 주기(ms) | 서버 → 요청자 | 게임 시작 후 | 콘솔 출력 |
+| 농구 상태 요청 | `/GAME_BASKET_STATUS` | 인자 없음 | 클라이언트 → 서버 | 상태 조회 시 | 현재 게이지 계산 |
+| 농구 상태 응답 | `/GAME_BASKET_STATUS 72 0 5` | 게이지, 점수, 남은 횟수 | 서버 → 요청자 | 상태 요청 처리 후 | 콘솔 출력 |
+| 농구 슛 | `/GAME_BASKET_SHOOT` | 인자 없음 | 클라이언트 → 서버 | 슛 실행 시 | 서버에서 골인 판정 |
+| 농구 결과 | `/GAME_BASKET_RESULT HIT 72 1 4` | 성공 여부, 게이지, 점수, 남은 횟수 | 서버 → 요청자 | 슛 판정 후 | 콘솔 출력 |
+| 농구 종료 | `/GAME_BASKET_END 1 5` | 성공 횟수, 전체 슛 횟수 | 서버 → 요청자 | 5회 슛 완료 시 | 최종 점수 출력 |
+| 농구 중단 | `/GAME_BASKET_QUIT` | 인자 없음 | 클라이언트 → 서버 | 게임 중단 요청 시 | 진행 상태 제거 |
+| 중단 확인 | `/GAME_BASKET_QUIT OK` | 중단 성공 | 서버 → 요청자 | 게임 중단 처리 후 | 콘솔 출력 |
+
+가위바위보의 결과는 WIN, LOSE, DRAW이며 참참참은 WIN, LOSE입니다. 농구 결과는 HIT, MISS입니다.
+
+### 개인 최고 기록 및 코인 메시지
+
+| 기능 | 형식 및 예시 | 값의 의미 | 방향 | 전송 시점 | 수신 후 처리 |
+|---|---|---|---|---|---|
+| 최고 기록 조회 | `/GAME_RECORD` | 인자 없음 | 클라이언트 → 서버 | 기록 조회 시 | 사용자별 기록 조회 |
+| 최고 기록 응답 | `/GAME_RECORD RPS 1 BASKETBALL 2 CHAMCHAMCHAM 3` | 게임 종류와 최고 기록 | 서버 → 요청자 | 조회 처리 후 | 콘솔 출력 |
+| 최고 기록 갱신 | `/GAME_NEW_RECORD RPS 2` | 게임 종류, 새 기록 | 서버 → 요청자 | 기존 기록 초과 시 | 콘솔 출력 |
+| 잔액 조회 | `/COIN_BALANCE` | 인자 없음 | 클라이언트 → 서버 | 잔액 조회 시 | 사용자 잔액 확인 |
+| 잔액 응답 | `/COIN_BALANCE 35` | 현재 잔액 | 서버 → 요청자 | 조회 처리 후 | 콘솔 출력 |
+| 코인 보상 | `/COIN_REWARD 10` | 지급 코인 수 | 서버 → 요청자 | 보상 지급 시 | 콘솔 출력 |
+| 잔액 변경 | `/COIN_UPDATE 45` | 변경 후 잔액 | 서버 → 요청자 | 코인 지급·차감 후 | 콘솔 출력 |
+
+가위바위보 승리 시 10코인, 참참참 회피 성공 시 5코인, 농구 골인 시 5코인을 지급합니다. 최고 기록 갱신 시 추가 5코인을 지급합니다.
+
+클라이언트가 COIN_UPDATE를 요청하면 FORBIDDEN 오류를 반환합니다.
+
+### 이모티콘 메시지
+
+| 기능 | 형식 및 예시 | 값의 의미 | 방향 | 전송 시점 | 수신 후 처리 |
+|---|---|---|---|---|---|
+| 상점 조회 | `/EMOTICON_LIST` | 인자 없음 | 클라이언트 → 서버 | 상점 조회 시 | 상품 목록 반환 |
+| 상점 응답 | `/EMOTICON_LIST 6 E01 웃음 😀 30 ...` | 상품 수, 상품 ID·이름·기호·가격 반복 | 서버 → 요청자 | 조회 처리 후 | 콘솔 출력 |
+| 상품 구매 | `/EMOTICON_BUY E01` | 상품 ID | 클라이언트 → 서버 | 구매 요청 시 | 상품·중복 구매·잔액 검사 |
+| 구매 성공 | `/EMOTICON_BUY_OK E01` | 구매한 상품 ID | 서버 → 요청자 | 구매 성공 시 | 콘솔 출력 |
+| 보유 목록 조회 | `/EMOTICON_MY` | 인자 없음 | 클라이언트 → 서버 | 보유 목록 조회 시 | 사용자별 목록 반환 |
+| 보유 목록 응답 | `/EMOTICON_MY 1 E01 웃음 😀` | 보유 수, 상품 ID·이름·기호 반복 | 서버 → 요청자 | 조회 또는 구매 성공 시 | 콘솔 출력 |
+
+구매 성공 시 구매 확인, COIN_UPDATE, EMOTICON_MY 순서로 응답합니다.
+
+### C 담당 오류 코드
+
+| 오류 코드 | 의미 |
+|---|---|
+| INVALID_CHOICE | 잘못된 가위바위보 선택 |
+| INVALID_DIRECTION | 잘못된 참참참 방향 |
+| GAME_ALREADY_STARTED | 농구 게임이 이미 진행 중 |
+| GAME_NOT_STARTED | 진행 중인 농구 게임 없음 |
+| FORBIDDEN | 허용되지 않은 코인 변경 요청 |
+| EMOTICON_NOT_FOUND | 존재하지 않는 상품 |
+| ALREADY_OWNED | 이미 구매한 상품 |
+| NOT_ENOUGH_COINS | 코인 잔액 부족 |
+| PURCHASE_FAILED | 기타 구매 실패 |
+
+### 현재 구현 범위 및 제한 사항
+
+- 게임 결과와 코인 지급은 서버에서 처리합니다.
+- 기록, 코인, 이모티콘 보유 목록은 로그인한 사용자 ID를 기준으로 관리합니다.
+- 서버를 재시작하면 저장된 데이터가 초기화됩니다.
+- 농구 게임 상태는 클라이언트 연결별로 관리합니다.
+- GUI와 농구 게이지 화면 동기화는 추후 구현합니다.
+- EMOTICON_SEND는 B 13주차 ZIP의 방 전송 구현을 연결했습니다. C 담당 규격 확인과 15주차 공동 검토는 남아 있습니다.
+- 이모티콘 구매·중복 차감 방지와 다중 사용자 데이터 분리는 GameTest에서 실제 TCP로 검증했습니다.
+
+모든 요청에는 `/`를 붙입니다. CHAT 형식은 합의 예시인 `/CHAT room1 user1 안녕 하세요`를 따릅니다. 서버는 senderId가 로그인 ID와 일치하는지 확인합니다. 방 존재 여부와 참여자 여부 검사, 방 안 전달은 B가 구현했습니다. 이모티콘 전송 규격은 이번 B ZIP의 형식을 연결했으며 C 담당의 확인 및 15주차 공동 검토는 남아 있습니다.
+
+코인 증가는 서버에서 판정한 게임 결과를 근거로 처리합니다.
+COIN_UPDATE는 서버가 클라이언트에게 잔액 변경을 알리는
+메시지이며, 클라이언트가 잔액 변경을 요청하면
+FORBIDDEN 오류를 반환합니다.
+
+가위바위보 무승부는 현재 연승을 유지하고 패배는 0으로 초기화합니다. 농구 게이지는 서버의 단조 시계를 기준으로 4초마다 0→100→0으로 움직이며 65~80을 포함하는 구간에서 성공합니다. 게임 판정은 클라이언트 전송 시각이 아닌 서버 요청 처리 시각을 사용합니다.

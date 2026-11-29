@@ -18,6 +18,61 @@ StarterTest는 실제 TCP로 A 기능을 확인하고 RoomManager를 주입해 �
 
 ## 12주차 B 통합 상태
 
-PR #1에서 RoomManager에 방 생성·입장·퇴장, 채팅과 읽음 처리가 추가되었습니다. ChatRoom은 참여자와 최근 200개 메시지를 보관하고, ChatMessage는 메시지 번호·발신자·본문·읽은 사용자 ID를 보관합니다. 두 상태 클래스는 RoomManager의 synchronized 메서드 안에서 사용하며 상태 변경과 알림 큐 등록 순서를 보호합니다. 실제 소켓 출력은 기존 ClientHandler 전송 작업이 수행합니다. disconnect는 모든 참여 방에서 연결을 제거하고 퇴장 알림을 등록합니다. 방·메시지 삭제와 공지는 아직 미구현입니다.
+PR #1에서 RoomManager에 방 생성·입장·퇴장, 채팅과 읽음 처리가 추가되었습니다. ChatRoom은 참여자와 최근 200개 메시지를 보관하고, ChatMessage는 메시지 번호·발신자·본문·읽은 사용자 ID를 보관합니다. 두 상태 클래스는 RoomManager의 synchronized 메서드 안에서 사용하며 상태 변경과 알림 큐 등록 순서를 보호합니다. 실제 소켓 출력은 기존 ClientHandler 전송 작업이 수행합니다. disconnect는 모든 참여 방에서 연결을 제거하고 퇴장 알림을 등록합니다. 13주차 병합에서 방·메시지 삭제, 공지, 방 목록을 추가했습니다. ChatRoom은 생성자 ID와 공지 작성자·본문도 보관합니다. 방 삭제·공지 변경은 참여 중인 생성자만, 메시지 삭제는 참여 중인 발신자만 허용합니다. 방은 최대 50개이며 마지막 참여자가 나가거나 연결이 끊기면 삭제됩니다. 채팅 응답 길이를 저장 전에 검증하며 새 참여자는 기존 메시지를 읽은 것으로 처리합니다.
 
 RoomTest는 실제 TCP로 세 사용자의 방·채팅·읽음·강제 연결 종료를 검사합니다. 실행 명령과 알려진 한계는 [B 병합 검증 기록](B_VERIFICATION.md)에 기록합니다.
+
+## C 담당 게임 및 보상 시스템 1차 구현
+
+### 클래스 구성
+
+| 클래스 | 역할 |
+|---|---|
+| GameService | 게임, 기록, 코인, 이모티콘 명령어 분기 및 처리 |
+| RockPaperScissorsGame | 가위바위보 무작위 선택 및 승패 판정 |
+| ChamChamChamGame | 참참참 방향 선택 및 회피 판정 |
+| BasketballGame | 시간 기반 게이지 계산, 슛 횟수 및 골인 판정 |
+| GameRecord | 사용자별 연승 및 개인 최고 기록 관리 |
+| CoinService | 사용자별 코인 지급, 차감 및 잔액 조회 |
+| EmoticonService | 이모티콘 상품 등록, 구매 및 보유 목록 관리 |
+
+### 처리 구조
+
+```text
+ChatClient
+    ↕ TCP 소켓 통신
+ClientHandler
+    ↓
+GameService
+    ├── RockPaperScissorsGame
+    ├── ChamChamChamGame
+    ├── BasketballGame
+    ├── GameRecord
+    ├── CoinService
+    └── EmoticonService
+            └── CoinService
+```
+
+ClientHandler는 C 담당 명령어를 GameService.handle()에 전달합니다. GameService는 게임 결과를 판정하고 GameRecord와 CoinService를 이용하여 기록 갱신 및 보상을 처리합니다.
+
+EmoticonService는 GameService와 동일한 CoinService 객체를 사용하여 게임에서 획득한 코인으로 상품을 구매할 수 있도록 합니다.
+
+### 사용자별 상태 관리
+
+- 개인 최고 기록과 코인 및 이모티콘 보유 목록은 사용자 ID를 기준으로 구분합니다.
+- 농구 게임의 진행 상태는 ClientHandler를 기준으로 구분합니다.
+- 농구 게임 상태 관리에는 WeakHashMap을 사용합니다.
+- 공유 데이터 접근에는 synchronized를 적용합니다.
+- 종료된 연결의 농구 상태는 후속 게임 요청 처리 시 정리합니다.
+- 서버 재시작 시 모든 게임 및 보상 데이터는 초기화됩니다.
+
+### 남은 작업
+
+- 구매·사용자 분리는 GameTest로 검증 완료. 동시 구매 및 장시간 부하 검증은 남음
+- 연결 종료 시 게임 상태 즉시 정리 검토
+- 이모티콘 전송 규격의 C 담당 확인 및 15주차 공동 검토
+- 미니게임과 이모티콘 상점 GUI
+- 농구 게이지의 클라이언트·서버 동기화
+- GameTest와 기존 A·B TCP 회귀 테스트 통과. GUI 통합 검증은 남음
+
+13주차 이모티콘 연결: ClientHandler는 EMOTICON_SEND를 RoomManager.sendEmoticon으로 전달하며 GameService.getEmoticonService()로 구매에 사용한 동일 서비스를 넘깁니다. 방 잠금 안에서 보유 여부를 확인하고 메시지 번호를 부여합니다. 구매 경로는 방 잠금을 요청하지 않으며 실제 네트워크 출력은 기존 전송 스레드가 처리합니다. C 담당 규격 확인 및 15주차 공동 검토는 남아 있습니다.

@@ -1,10 +1,13 @@
-# 모여톡 서버·채팅방
+# 모여톡 서버·채팅방·미니게임
 
 Java TCP 소켓 기반 서버·사용자 관리 시작 코드입니다. 합의한 `/명령어 값` 문자열 방식과 공통 설계안의 클래스명을 사용합니다. JDK 17 이상만 있으면 실행할 수 있고 외부 라이브러리는 필요하지 않습니다.
 
 개발·검토·제출 준비에는 [필수 작업 규칙](AGENTS.md)과 [제출·평가 기준 및 체크리스트](docs/PROJECT_RULES.md)를 적용합니다. 원본 PDF의 필수·권장·선택 사항과 현재 미완료 항목을 구분해 기록했습니다.
 
-구현 범위는 서버 실행, 다중 클라이언트 연결, ID·닉네임 로그인, 중복 ID 차단, 사용자 목록 조회 및 변경 알림, 로그아웃과 연결 종료 정리입니다. 로그인은 접속 이름 등록이며 비밀번호 인증이나 영구 저장은 없습니다. B의 방 생성·입장·퇴장, 채팅 전달, 메시지 번호와 읽음 처리는 구현되어 있습니다. 방·메시지 삭제, 공지와 C의 게임·코인·이모티콘은 미구현입니다.
+구현 범위는 서버 실행, 다중 클라이언트 연결, ID·닉네임 로그인, 중복 ID 차단, 사용자 목록 조회 및 변경 알림, 로그아웃과 연결 종료 정리입니다. 로그인은 접속 이름 등록이며 비밀번호 인증이나 영구 저장은 없습니다. B의 방 생성·입장·퇴장, 채팅 전달, 메시지 번호와 읽음 처리는 구현되어 있습니다.
+C의 미니게임 3종(가위바위보, 농구, 참참참), 개인 최고 기록, 코인 지급·잔액 관리, 이모티콘 상점·구매·보유 목록 관리 기능을 구현했습니다. 게임 기록, 코인 및 이모티콘 보유 목록은
+서버 메모리에 저장되며 서버 재시작 시 초기화됩니다.
+B 13주차 ZIP의 방·메시지 삭제, 공지, 방 목록 및 구매한 이모티콘의 방 전송·읽음·삭제를 통합했습니다. 이모티콘 규격에 대한 C 담당 확인과 15주차 공동 검토는 남아 있으며 GUI는 미구현입니다.
 
 ## 실행
 
@@ -42,7 +45,14 @@ src/main/java/kr/ac/moyeotalk/
     ├── chat/RoomManager.java    방·채팅·읽음 처리 및 동기화
     ├── chat/ChatRoom.java       방 참여자와 최근 200개 메시지
     ├── chat/ChatMessage.java    메시지 내용과 읽은 사용자
-    └── game/GameService.java    C 담당 확장 지점
+    └── game/
+        ├── GameService.java             게임 및 보상 명령어 처리
+        ├── RockPaperScissorsGame.java   가위바위보 판정
+        ├── ChamChamChamGame.java        참참참 판정
+        ├── BasketballGame.java          농구 게임 상태 및 판정
+        ├── GameRecord.java              개인 최고 기록 관리
+        ├── CoinService.java             코인 지급 및 차감
+        └── EmoticonService.java         이모티콘 구매 및 관리
 ```
 
 `build/`는 실행 스크립트가 생성하는 산출물이므로 공유 소스에서 제외합니다. 보내주신 트리의 DesktopApp, ClientSession, UserService 등의 기존 소스는 제공되지 않아 복원하지 않았습니다. 문서의 ChatClient, ClientHandler, UserManager 이름을 사용했으며 GUI는 포함하지 않습니다. 교수님 수업 원본 코드도 제공되지 않아 Java 표준 소켓으로 새로 작성했습니다.
@@ -53,6 +63,7 @@ src/main/java/kr/ac/moyeotalk/
 ./run.sh test
 # 위 명령의 컴파일 결과로 B의 실제 TCP 테스트도 실행
 java -ea -cp build/classes kr.ac.moyeotalk.RoomTest
+java -ea -cp build/classes kr.ac.moyeotalk.GameTest
 # 포트를 열지 않고 문자열·입력·서버 처리 로직을 검사할 때
 ./run.sh test-local
 ```
@@ -68,3 +79,5 @@ Windows에서는 `.\run.ps1 -Mode test`를 실행합니다. 포트 없는 검사
 팀 연결 방법은 [ARCHITECTURE](docs/ARCHITECTURE.md), 명령어는 [PROTOCOL](docs/PROTOCOL.md), 작업 분담은 [TEAM](docs/TEAM.md)을 참고하세요.
 
 11주차의 통신 형식, 명령어 연결, 기준 코드·공유 방법, 공지·이모티콘 담당 합의는 [역할분담](역할분담.md)에 정리되어 있습니다.
+
+2026-11-26 C 코드 ZIP을 로컬 병합하고 A·B·C 실제 TCP 테스트를 통과했습니다. 게임은 로그인 후 `/GAME_LIST`, `/GAME_RPS ROCK`, `/GAME_CHAM LEFT`, `/GAME_BASKET_START`, `/GAME_BASKET_STATUS`, `/GAME_BASKET_SHOOT`로 실행합니다. `/GAME_RECORD`, `/COIN_BALANCE`, `/EMOTICON_LIST`, `/EMOTICON_BUY E01`, `/EMOTICON_MY`로 기록·상점을 확인합니다. 병합 범위와 검증 한계는 [C 검증 기록](docs/C_VERIFICATION.md)을 참고하세요.

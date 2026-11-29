@@ -86,8 +86,19 @@ public final class ClientHandler implements Runnable, AutoCloseable {
             case "DELETE_MESSAGE" -> server.rooms.deleteMessage(this, message);
             // 메시지 읽음 처리 요청을 전달한다.
             case "READ_MESSAGE" -> server.rooms.readMessage(this, message);
-            // 관련된 세 명령어를 게임 담당 클래스의 공통 진입점에 전달한다.
-            case "GAME_RECORD", "COIN_UPDATE", "EMOTICON_SEND" -> server.games.handle(this, message);
+            // 방장 공지와 방 목록 요청을 B 담당 클래스에 전달한다.
+            case "SET_NOTICE" -> server.rooms.setNotice(this, message);
+            case "ROOM_LIST" -> server.rooms.listRooms(this, message);
+            // 보유 여부는 C의 서비스로 확인하고 방 전송·읽음·삭제는 B에 연결한다.
+            case "EMOTICON_SEND" -> server.rooms.sendEmoticon(this, message, server.games.getEmoticonService());
+            // 게임·기록·코인·이모티콘 요청을 C 담당 클래스에 전달한다.
+            case "GAME_RECORD", "COIN_UPDATE",
+                 "GAME_LIST", "GAME_RPS", "GAME_CHAM",
+                 "GAME_BASKET_START", "GAME_BASKET_STATUS",
+                 "GAME_BASKET_SHOOT", "GAME_BASKET_QUIT",
+                 "COIN_BALANCE",
+                 "EMOTICON_LIST", "EMOTICON_BUY", "EMOTICON_MY"
+                    -> server.games.handle(this, message);
             // 등록되지 않은 명령어에는 알 수 없는 명령어 오류를 보낸다.
             default -> error("UNKNOWN_COMMAND", "알 수 없는 명령어입니다");
         }
