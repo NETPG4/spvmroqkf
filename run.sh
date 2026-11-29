@@ -8,6 +8,7 @@ mode="${1:-server}"
 if [ "$#" -gt 0 ]; then shift; fi
 case "$mode" in
   server) java -cp build/classes kr.ac.moyeotalk.server.ChatServer "$@" ;;
+  gui) java -cp build/classes kr.ac.moyeotalk.client.GuiClient "$@" ;;
   client) java -cp build/classes kr.ac.moyeotalk.client.ChatClient "$@" ;;
   test|test-local)
     java -ea -cp build/classes kr.ac.moyeotalk.StarterTest codec
@@ -15,5 +16,5 @@ case "$mode" in
     java -ea -cp build/classes kr.ac.moyeotalk.server.ReliabilityTest
     if [ "$mode" = "test" ]; then java -ea -cp build/classes kr.ac.moyeotalk.StarterTest; fi
     ;;
-  *) echo '사용법: ./run.sh server [port] | client [host] [port] | test | test-local'; exit 1 ;;
+  *) echo '사용법: ./run.sh server [port] | client [host] [port] | gui [host] [port] | test | test-local'; exit 1 ;;
 esac

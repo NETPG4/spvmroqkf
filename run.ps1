@@ -7,6 +7,7 @@ $sources = Get-ChildItem src/main/java,src/test/java -Recurse -Filter *.java | F
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 switch ($Mode) {
     "server" { & java -cp build/classes kr.ac.moyeotalk.server.ChatServer $Port }
+    "gui" { & java -cp build/classes kr.ac.moyeotalk.client.GuiClient $HostName $Port }
     "client" { & java -cp build/classes kr.ac.moyeotalk.client.ChatClient $HostName $Port }
     { $_ -in "test", "test-local" } {
         & java -ea -cp build/classes kr.ac.moyeotalk.StarterTest codec
@@ -17,6 +18,6 @@ switch ($Mode) {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         if ($Mode -eq "test") { & java -ea -cp build/classes kr.ac.moyeotalk.StarterTest }
     }
-    default { throw "Mode: server, client, test, test-local" }
+    default { throw "Mode: server, client, gui, test, test-local" }
 }
 exit $LASTEXITCODE

@@ -7,7 +7,7 @@ Java TCP 소켓 기반 서버·사용자 관리 시작 코드입니다. 합의�
 구현 범위는 서버 실행, 다중 클라이언트 연결, ID·닉네임 로그인, 중복 ID 차단, 사용자 목록 조회 및 변경 알림, 로그아웃과 연결 종료 정리입니다. 로그인은 접속 이름 등록이며 비밀번호 인증이나 영구 저장은 없습니다. B의 방 생성·입장·퇴장, 채팅 전달, 메시지 번호와 읽음 처리는 구현되어 있습니다.
 C의 미니게임 3종(가위바위보, 농구, 참참참), 개인 최고 기록, 코인 지급·잔액 관리, 이모티콘 상점·구매·보유 목록 관리 기능을 구현했습니다. 게임 기록, 코인 및 이모티콘 보유 목록은
 서버 메모리에 저장되며 서버 재시작 시 초기화됩니다.
-B 13주차 ZIP의 방·메시지 삭제, 공지, 방 목록 및 구매한 이모티콘의 방 전송·읽음·삭제를 통합했습니다. 이모티콘 규격에 대한 C 담당 확인과 15주차 공동 검토는 남아 있으며 GUI는 미구현입니다.
+B 13주차 ZIP의 방·메시지 삭제, 공지, 방 목록 및 구매한 이모티콘의 방 전송·읽음·삭제를 통합했습니다. 이모티콘 규격에 대한 C 담당 확인과 15주차 공동 검토는 남아 있으며 Java Swing GUI를 추가했습니다.
 
 ## 실행
 
@@ -29,11 +29,29 @@ Windows PowerShell:
 
 첫 번째 클라이언트에 `/LOGIN user1 테스터1`, 두 번째에 `/LOGIN user2 테스터2`를 입력합니다. 두 창 모두 `/USER_LIST 2 user1 테스터1 user2 테스터2`를 받습니다. `/USER_LIST`로 다시 조회하고 `/LOGOUT`으로 종료합니다. 서버는 Ctrl+C로 종료합니다. 다른 컴퓨터에서 연결하려면 localhost 대신 서버 PC의 LAN IP를 사용하고 해당 포트를 방화벽에서 허용합니다.
 
+## GUI 실행
+
+서버를 실행한 상태에서 별도 터미널로 GUI를 실행합니다. 각 명령은 실행 전에 Java 17 대상으로 컴파일합니다.
+
+```sh
+./run.sh server 5000
+# 다른 터미널에서 실행
+./run.sh gui localhost 5000
+```
+
+Windows에서는 `.\run.ps1 -Mode gui -HostName localhost -Port 5000`을 사용합니다. 로그인 화면에 가상 ID `user1`, 닉네임 `테스터1`을 입력합니다. 두 번째 창은 다른 ID로 접속합니다. GUI에는 로그인, 방 검색·생성·참여·퇴장·삭제, 채팅·읽음·삭제·공지, 접속자 목록, 미니게임 3종, 기록·코인, 이모티콘 구매·전송이 포함됩니다. 창을 닫으면 연결과 GUI 타이머를 정리합니다.
+
+기본 창 크기는 1180×780, 최소 크기는 1000×700입니다. 콘솔 모드는 그대로 사용할 수 있습니다. 상세 동작·제약·검증은 [GUI 안내](docs/GUI.md)를 참고하세요.
+
 ## 코드 구조
 
 ```text
 src/main/java/kr/ac/moyeotalk/
 ├── client/ChatClient.java       콘솔 실행과 화면 출력
+├── client/GuiClient.java        Swing 화면 및 사용자 동작 연결
+├── client/GuiConnection.java    비동기 접속·송수신 및 EDT 콜백
+├── client/GuiState.java         서버 응답으로 갱신하는 화면 상태
+├── client/GuiTheme.java         색상·글꼴·공통 화면 구성
 ├── client/SocketClient.java     재사용 가능한 송수신
 ├── common/Message.java          명령어 및 인자 파싱
 ├── common/WireCodec.java        줄 단위 메시지와 길이 제한
@@ -55,7 +73,7 @@ src/main/java/kr/ac/moyeotalk/
         └── EmoticonService.java         이모티콘 구매 및 관리
 ```
 
-`build/`는 실행 스크립트가 생성하는 산출물이므로 공유 소스에서 제외합니다. 보내주신 트리의 DesktopApp, ClientSession, UserService 등의 기존 소스는 제공되지 않아 복원하지 않았습니다. 문서의 ChatClient, ClientHandler, UserManager 이름을 사용했으며 GUI는 포함하지 않습니다. 교수님 수업 원본 코드도 제공되지 않아 Java 표준 소켓으로 새로 작성했습니다.
+`build/`는 실행 스크립트가 생성하는 산출물이므로 공유 소스에서 제외합니다. 보내주신 트리의 DesktopApp, ClientSession, UserService 등의 기존 소스는 제공되지 않아 복원하지 않았습니다. 문서의 ChatClient, ClientHandler, UserManager 이름을 유지하며 별도의 GuiClient 진입점으로 GUI를 제공합니다. 교수님 수업 원본 코드도 제공되지 않아 Java 표준 소켓으로 새로 작성했습니다.
 
 ## 검증
 
@@ -64,6 +82,10 @@ src/main/java/kr/ac/moyeotalk/
 # 위 명령의 컴파일 결과로 B의 실제 TCP 테스트도 실행
 java -ea -cp build/classes kr.ac.moyeotalk.RoomTest
 java -ea -cp build/classes kr.ac.moyeotalk.GameTest
+java -Djava.awt.headless=true -ea -cp build/classes kr.ac.moyeotalk.client.GuiConnectionTest
+java -Djava.awt.headless=true -ea -cp build/classes kr.ac.moyeotalk.client.GuiClientTest
+# 실제 Swing 창까지 띄워 같은 GUI 통합 흐름을 검증
+java -ea -cp build/classes kr.ac.moyeotalk.client.GuiClientTest --window
 # 포트를 열지 않고 문자열·입력·서버 처리 로직을 검사할 때
 ./run.sh test-local
 ```
