@@ -56,6 +56,8 @@ public final class UserManager {
         // 각 연결에서 사용자 정보만 추출하여 수정할 수 없는 목록으로 만든다.
         return users.values().stream().map(ClientHandler::getUser).toList();
     }
+    public synchronized ClientHandler findClient(String id) { return users.get(id); }
+
     // 전송 형식: /USER_LIST 인원수 ID 닉네임 ID 닉네임 ...
     private String userList() {
         // 응답의 앞부분에 명령어와 현재 로그인 인원수를 넣는다.

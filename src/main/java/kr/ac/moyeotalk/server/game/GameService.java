@@ -2,6 +2,8 @@ package kr.ac.moyeotalk.server.game;
 
 import kr.ac.moyeotalk.common.Message;
 import kr.ac.moyeotalk.server.ClientHandler;
+import kr.ac.moyeotalk.server.storage.PlayerDataStore;
+import java.util.Properties;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -15,24 +17,37 @@ public class GameService {
     private final ChamChamChamGame chamGame =
             new ChamChamChamGame();
 
-    private final GameRecord gameRecord =
-            new GameRecord();
+    private final GameRecord gameRecord;
+    private final CoinService coinService;
+    private final EmoticonService emoticonService;
 
-    private final CoinService coinService =
-            new CoinService();
+    private final PlayerDataStore dataStore;
+    // 기존 테스트 코드와의 호환성을 위한 생성자
+    public GameService() {
+        this(null);
+    }
 
-    private final EmoticonService emoticonService =
-            new EmoticonService(coinService);
+    // 영구 저장소를 사용하는 생성자
+    public GameService(PlayerDataStore dataStore) {
+        this.dataStore = dataStore;
 
-    /** 방 전송 시 구매에 사용한 동일 서비스로 보유 여부를 검사한다. */
-    public EmoticonService getEmoticonService() { return emoticonService; }
+        this.gameRecord = new GameRecord(dataStore);
 
-    // 연결별 진행 상태만 보관한다. 종료 연결은 다음 요청 또는 가비지 수집 때 제거된다.
+        this.coinService = new CoinService(dataStore);
+
+        this.emoticonService =
+                new EmoticonService(coinService, dataStore);
+    }
+
+    // 채팅방에서 이모티콘을 보낼 때 구매 여부를 확인하려고 B가 꺼내 쓴다.
+    public EmoticonService getEmoticonService() {
+        return emoticonService;
+    }
+
     private final Map<ClientHandler, BasketballGame> basketballGames =
             new WeakHashMap<>();
 
-    // 기록 갱신·보상·구매와 응답 큐 등록 순서를 하나의 잠금으로 보호한다.
-    // send는 큐에만 등록하므로 이 잠금 안에서 네트워크 전송을 기다리지 않는다.
+    // 클라이언트의 명령어에 따라 기능을 실행한다.
     public synchronized void handle(ClientHandler client, Message message) {
 
         basketballGames.keySet().removeIf(ClientHandler::isClosed);
@@ -315,6 +330,89 @@ public class GameService {
                 + " CHAMCHAMCHAM "
                 + gameRecord.getBest(userId, "CHAMCHAMCHAM"));
     }
+
+    /** 완료한 5라운드 경기만 서버 코인과 기존 최고 기록에 반영한다. */
+
+    /** 완료한 경기의 최고 기록과 코인 보상을 저장한다. */
+    public synchronized int completeArena(
+            ClientHandler client,
+            String game,
+            int score,
+            int rewardUnits,
+            String result) {
+
+        String id = client.getUser().userId();
+
+        String recordGame = game.equals("CHAM")
+                ? "CHAMCHAMCHAM" : game;
+
+        int record = game.equals("BASKETBALL")
+                ? score
+                : gameRecord.updateStreak(id, recordGame, result);
+
+        int reward = rewardUnits * (game.equals("RPS") ? 10 : 5);
+
+        // 기존 메모리 저장 방식 유지
+        if (dataStore == null) {
+
+            if (gameRecord.updateBest(id, recordGame, record)) {
+                reward += 5;
+            }
+
+            if (reward > 0) {
+                rewardCoins(client, reward);
+            }
+
+            showRecords(client);
+            return reward;
+        }
+
+        // 최고 기록 갱신 여부 확인
+        boolean newBest =
+                record > gameRecord.getBest(id, recordGame);
+
+        if (newBest) {
+            reward += 5;
+        }
+
+        int balance;
+
+        // 최고 기록과 코인을 하나의 저장 작업으로 처리
+        synchronized (coinService) {
+
+            balance = Math.addExact(
+                    coinService.getBalance(id), reward);
+
+            Properties updates = new Properties();
+
+            if (newBest) {
+                updates.setProperty(
+                        id + "." + recordGame + ".best",
+                        String.valueOf(record));
+            }
+
+            if (reward > 0) {
+                updates.setProperty(
+                        id + ".coins",
+                        String.valueOf(balance));
+            }
+
+            if (!updates.isEmpty()) {
+                dataStore.setAll(updates);
+            }
+        }
+
+        // 저장 성공 후 클라이언트에 결과 전송
+        if (reward > 0) {
+            client.send("/COIN_REWARD " + reward);
+            client.send("/COIN_UPDATE " + balance);
+        }
+
+        showRecords(client);
+
+        return reward;
+    }
+
 
     // 판매 중인 이모티콘 목록을 전송한다.
     private void showEmoticonShop(ClientHandler client) {

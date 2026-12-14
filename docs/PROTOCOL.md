@@ -203,3 +203,29 @@ FORBIDDEN 오류를 반환합니다.
 | ERROR, LOGOUT_OK 및 소켓 종료 | 오류는 상태 문구에 표시. 로그아웃 이후 연결 종료 시 로그인 화면 복귀 및 캐시 초기화 |
 
 메시지 옆 시각은 서버 저장 시각이 아니라 클라이언트 수신 시각이다. GUI도 과거 메시지를 요청하는 새 명령은 사용하지 않으며 입장 이후 수신한 메시지만 표시한다. 자세한 화면 제약은 [GUI 안내](GUI.md)를 따른다.
+
+## 실시간 미니게임 통신 규격
+
+실시간 미니게임은 기존 UTF-8 한 줄 통신 규격을 사용한다.
+
+### 클라이언트 요청 명령어
+
+- `/ARENA_OPEN`
+- `/ARENA_ACCEPT`
+- `/ARENA_LEAVE`
+- `/ARENA_MOVE`
+- `/ARENA_SYNC`
+
+### 서버 응답 명령어
+
+- `/ARENA_PENDING`
+- `/ARENA_INVITE`
+- `/ARENA_START`
+- `/ARENA_ROUND`
+- `/ARENA_STATE`
+- `/ARENA_LOCKED`
+- `/ARENA_RESULT`
+- `/ARENA_END`
+- `/ARENA_CLOSED`
+
+명령어별 인자, 전송 방향, 사용 시점, 수신 처리, 오류 응답 및 게임 규칙은 [게임 통신 규격](GAME_PROTOCOL.md)을 참고한다.

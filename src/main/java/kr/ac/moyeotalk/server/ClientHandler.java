@@ -86,12 +86,15 @@ public final class ClientHandler implements Runnable, AutoCloseable {
             case "DELETE_MESSAGE" -> server.rooms.deleteMessage(this, message);
             // 메시지 읽음 처리 요청을 전달한다.
             case "READ_MESSAGE" -> server.rooms.readMessage(this, message);
-            // 방장 공지와 방 목록 요청을 B 담당 클래스에 전달한다.
+            // 방장의 공지 등록·삭제 요청을 전달한다.
             case "SET_NOTICE" -> server.rooms.setNotice(this, message);
+            // 현재 만들어진 방 목록 요청을 전달한다.
             case "ROOM_LIST" -> server.rooms.listRooms(this, message);
-            // 보유 여부는 C의 서비스로 확인하고 방 전송·읽음·삭제는 B에 연결한다.
+            // 이모티콘 전송은 채팅방에 보내는 것이라 방 쪽에서 처리한다. 구매 여부는 C의 이모티콘 서비스로 확인한다.
             case "EMOTICON_SEND" -> server.rooms.sendEmoticon(this, message, server.games.getEmoticonService());
-            // 게임·기록·코인·이모티콘 요청을 C 담당 클래스에 전달한다.
+            // 관련된 세 명령어를 게임 담당 클래스의 공통 진입점에 전달한다.
+            /**dyu*/
+            case "ARENA_OPEN", "ARENA_ACCEPT", "ARENA_LEAVE", "ARENA_MOVE", "ARENA_SYNC" -> server.arena.handle(this, message);
             case "GAME_RECORD", "COIN_UPDATE",
                  "GAME_LIST", "GAME_RPS", "GAME_CHAM",
                  "GAME_BASKET_START", "GAME_BASKET_STATUS",
@@ -166,6 +169,8 @@ public final class ClientHandler implements Runnable, AutoCloseable {
         if (!closed.compareAndSet(false, true)) return;
         abortTransport();
         outgoing.clear();
+        try { server.arena.disconnect(this); }
+        catch (RuntimeException e) { System.err.println("경기 연결 정리 실패: " + e); }
         try { server.rooms.disconnect(this); }
         catch (RuntimeException e) { System.err.println("방 연결 정리 실패: " + e); }
         finally {

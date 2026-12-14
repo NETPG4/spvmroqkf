@@ -7,6 +7,7 @@ import java.util.concurrent.*;
 import kr.ac.moyeotalk.server.user.UserManager;
 import kr.ac.moyeotalk.server.chat.RoomManager;
 import kr.ac.moyeotalk.server.game.GameService;
+import kr.ac.moyeotalk.server.storage.PlayerDataStore;
 
 /** 접속을 받고 연결마다 수신·전송 작업을 배정하는 서버 실행 클래스. */
 public final class ChatServer implements AutoCloseable {
@@ -20,6 +21,7 @@ public final class ChatServer implements AutoCloseable {
     final UserManager users = new UserManager();
     final RoomManager rooms;
     final GameService games;
+    final kr.ac.moyeotalk.server.game.ArenaService arena;
     private final ServerSocket listener;
     private final Set<ClientHandler> clients = ConcurrentHashMap.newKeySet();
     // 소켓 쓰기는 별도 작업으로 분리하되 각 작업의 최대 수는 연결 제한과 같다.
@@ -34,7 +36,13 @@ public final class ChatServer implements AutoCloseable {
                 new ArrayBlockingQueue<>(MAX_CLIENTS));
     }
 
-    public ChatServer(int port) throws IOException { this(port, new RoomManager(), new GameService()); }
+    public ChatServer(int port) throws IOException {
+        this(
+                port,
+                new RoomManager(),
+                new GameService(new PlayerDataStore())
+        );
+    }
 
     public ChatServer(int port, RoomManager rooms, GameService games) throws IOException {
         this(new ServerSocket(port), rooms, games, LOGIN_TIMEOUT_MS, WRITE_TIMEOUT_MS);
@@ -42,9 +50,15 @@ public final class ChatServer implements AutoCloseable {
 
     // 같은 패키지의 테스트에서 소켓 대역과 짧은 제한 시간을 주입할 수 있다.
     ChatServer(ServerSocket listener, RoomManager rooms, GameService games, int loginMs, int writeMs) {
+        this(listener, rooms, games, loginMs, writeMs, () -> System.nanoTime() / 1_000_000);
+    }
+
+    ChatServer(ServerSocket listener, RoomManager rooms, GameService games, int loginMs, int writeMs,
+               java.util.function.LongSupplier clock) {
         this.listener = Objects.requireNonNull(listener);
         this.rooms = Objects.requireNonNull(rooms);
         this.games = Objects.requireNonNull(games);
+        arena = new kr.ac.moyeotalk.server.game.ArenaService(users::findClient, games, clock);
         if (loginMs <= 0 || writeMs <= 0) throw new IllegalArgumentException("제한 시간은 양수여야 합니다");
         loginTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(loginMs);
         writeTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(writeMs);
@@ -52,6 +66,7 @@ public final class ChatServer implements AutoCloseable {
         watchdog.scheduleWithFixedDelay(() -> {
             long now = System.nanoTime();
             for (ClientHandler client : clients) client.checkTimeouts(now);
+            arena.tick();
         }, 100, 100, TimeUnit.MILLISECONDS);
     }
 
