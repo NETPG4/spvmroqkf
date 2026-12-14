@@ -86,3 +86,36 @@ EmoticonService는 GameService와 동일한 CoinService 객체를 사용하여 �
 
 
 GUI의 방 목록은 로그인·방 변경·새로고침 시 조회하고 5초 주기로 보완한다. 목록 요청은 한 번에 하나만 진행한다. 농구 게이지는 게임 화면이 활성화된 동안 약 120ms 간격으로 조회하며 응답 대기 중 중복 조회하지 않는다. 게임 판정은 기존 서버가 수행한다. 클라이언트는 방당 최근 200개 메시지를 보관하며 재접속 시 화면 캐시를 지운다. 로그인 성공 전에 작업 화면을 표시하지 않으며 새 연결의 세대 번호로 이전 연결의 지연 콜백을 무시한다. 오류 응답 후 입력은 계속 가능하고 채팅 입력은 서버가 내 메시지를 전달한 후 지운다.
+
+@'
+
+## 실시간 미니게임 및 영구 저장 구조
+
+| 클래스 | 역할 |
+|---|---|
+| ArenaService | 게임 초대, 경기 진행, 라운드 및 연결 종료 관리 |
+| GameService | 게임 기록 및 코인 보상 처리 |
+| BasketballRules | 농구 성공 판정 및 난이도 규칙 |
+| PlayerDataStore | 사용자 게임 데이터 영구 저장 |
+| GameRecord | 개인 최고 기록 관리 |
+| CoinService | 코인 지급 및 차감 |
+| EmoticonService | 이모티콘 구매 및 보유 관리 |
+| LoginFrame | 새로운 GUI 로그인 화면 |
+| MoyeoTalkApp | 메인 GUI 및 서버 통신 연결 |
+| GameStageDialog | 실시간 게임 화면 |
+| GameRulesDialog | 게임 규칙 안내 |
+| GameResultDialog | 경기 결과 및 다시 하기 |
+
+ClientHandler는 ARENA 명령어를 ArenaService에 위임한다.
+ChatServer의 기존 감시 작업을 활용하여 경기 상태를 관리한다.
+
+게임 판정 및 보상은 서버에서 처리하며,
+클라이언트가 임의로 전송한 점수와 보상은 사용하지 않는다.
+
+게임 최고 기록, 코인 및 이모티콘 보유 목록은
+data/players.properties에 저장한다.
+
+최고 기록과 경기 보상, 이모티콘 구매에 따른 잔액과 보유 목록은
+각각 일괄 저장하여 데이터 불일치 가능성을 줄인다.
+
+'@ | Add-Content docs\ARCHITECTURE.md -Encoding UTF8
