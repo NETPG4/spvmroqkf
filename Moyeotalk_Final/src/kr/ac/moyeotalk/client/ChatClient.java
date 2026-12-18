@@ -1,5 +1,7 @@
 package kr.ac.moyeotalk.client;
 
+import kr.ac.moyeotalk.common.WireCodec;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
@@ -9,8 +11,8 @@ public final class ChatClient {
     public static void main(String[] args) throws IOException {
         // 주소를 생략하면 현재 컴퓨터를 뜻하는 localhost에 연결한다.
         String host = args.length > 0 ? args[0] : "localhost";
-        // 포트를 생략하면 5000을 사용하고, 입력값은 문자열에서 정수로 바꾼다.
-        int port = args.length > 1 ? Integer.parseInt(args[1]) : 5000;
+        // 포트를 생략하면 5001을 사용하고, 입력값은 문자열에서 정수로 바꾼다.
+        int port = args.length > 1 ? Integer.parseInt(args[1]) : WireCodec.DEFAULT_PORT;
         // 괄호 안의 연결은 정상 종료나 예외 발생 시 자동으로 닫힌다.
         try (SocketClient client = new SocketClient(host, port)) {
             // 입력을 기다리는 동안에도 서버 응답을 받도록 별도 스레드를 사용한다.

@@ -95,6 +95,7 @@ public final class RoomTest {
                 // 방에 들어가지 않은 사람은 채팅, 읽음, 삭제, 공지를 할 수 없다.
                 c.send("/JOIN_ROOM nothing"); c.error("ROOM_NOT_FOUND");
                 c.send("/CHAT room1 user3 몰래"); c.error("NOT_IN_ROOM");
+                c.send("/READ_THROUGH room1 1"); c.error("NOT_IN_ROOM");
                 c.send("/READ_MESSAGE room1 1"); c.error("NOT_IN_ROOM");
                 c.send("/DELETE_MESSAGE room1 1"); c.error("NOT_IN_ROOM");
                 c.send("/DELETE_ROOM room1"); c.error("NOT_IN_ROOM");
@@ -149,8 +150,15 @@ public final class RoomTest {
                 all("/EMOTICON room1 4 user1 E01 😀", a, b, c);
                 b.send("/EMOTICON_SEND room1 E01"); b.error("EMOTICON_NOT_OWNED");
                 a.send("/EMOTICON_SEND room1 E99"); a.error("EMOTICON_NOT_FOUND");
+                // 방을 다시 열면 도착한 범위만 반영하고, 같은 요청을 반복해도 알림은 한 번만 보낸다.
+                b.send("/READ_THROUGH room1 3");
+                all("/READ_COUNTS room1 3 1", a, b, c);
+                b.send("/READ_THROUGH room1 3");
+                b.send("/READ_THROUGH room1 5"); b.error("MESSAGE_NOT_FOUND");
+                c.send("/READ_THROUGH room1 4");
+                all("/READ_COUNTS room1 3 0 4 1", a, b, c);
                 b.send("/READ_MESSAGE room1 4");
-                all("/MESSAGE_READ room1 4 user2 1", a, b, c);
+                all("/MESSAGE_READ room1 4 user2 0", a, b, c);
                 a.send("/DELETE_MESSAGE room1 4");
                 all("/MESSAGE_DELETED room1 4 user1", a, b, c);
 

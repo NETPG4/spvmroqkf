@@ -4,6 +4,8 @@ import java.io.*;
 
 /** 한 줄을 메시지 하나로 읽고, 길이와 줄바꿈 규칙을 검사한다. */
 public final class WireCodec {
+    public static final int DEFAULT_PORT = 5001;
+
     // 메시지 길이의 상한. 바이트 수가 아니라 자바 문자열의 길이를 기준으로 한다.
     public static final int MAX_LINE_LENGTH = 8192;
     // 객체를 만들지 않고 static 메서드만 사용하는 도구 클래스다.

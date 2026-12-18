@@ -79,6 +79,18 @@ public class ChatRoom {
         for (ChatMessage message : messages.values()) message.markAsRead(userId);
     }
 
+    /** 최근 200개 중 새로 읽은 글만 한 줄로 전송해 대기열이 넘치지 않게 한다. */
+    public void readThrough(String userId, int last) {
+        StringBuilder updates = new StringBuilder();
+        for (ChatMessage message : messages.values()) {
+            if (message.getMessageId() > last) break;
+            if (message.markAsRead(userId)) {
+                updates.append(' ').append(message.getMessageId()).append(' ').append(countUnread(message));
+            }
+        }
+        if (!updates.isEmpty()) broadcastMessage("/READ_COUNTS " + roomId + updates);
+    }
+
     /** 지금 방에 있는 사람 중 이 메시지를 아직 안 읽은 사람 수. */
     public int countUnread(ChatMessage message) {
         int count = 0;

@@ -151,6 +151,19 @@ public class RoomManager {
         }
     }
 
+    // 방 전환 중 도착한 새 글은 읽음 처리하지 않도록 화면에서 확인한 번호를 상한으로 사용한다.
+    public synchronized void readThrough(ClientHandler client, Message message) {
+        String[] fields = message.fields(2);
+        ChatRoom room = findMemberRoom(client, fields[0]);
+        if (room == null) return;
+        int last = readMessageId(fields[1]);
+        if (last < 1 || last >= room.getNextMessageId()) {
+            client.error("MESSAGE_NOT_FOUND", "없는 메시지입니다");
+            return;
+        }
+        room.readThrough(client.getUser().userId(), last);
+    }
+
     // /SET_NOTICE roomId 내용 : 방장이 공지를 올린다. 내용 없이 /SET_NOTICE roomId 만 보내면 공지가 지워진다.
     public synchronized void setNotice(ClientHandler client, Message message) {
         String[] parts = message.arguments().strip().split(" +", 2); // 방 ID, (공백을 포함한 공지)

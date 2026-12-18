@@ -1,5 +1,7 @@
 package kr.ac.moyeotalk.client.ui;
 
+import kr.ac.moyeotalk.common.WireCodec;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -11,7 +13,7 @@ import java.awt.geom.RoundRectangle2D;
 import static kr.ac.moyeotalk.client.ui.PastelTheme.*;
 
 /**
- * MoyeoTalk 모던 로열 블루 & 화이트 로그인 화면 (기본 포트 5000 연동)
+ * MoyeoTalk 모던 로열 블루 & 화이트 로그인 화면 (기본 포트 5001 연동)
  */
 public class LoginFrame extends JFrame {
 
@@ -87,8 +89,8 @@ public class LoginFrame extends JFrame {
         card.add(startBtn);
         card.add(Box.createVerticalStrut(22));
 
-        // 접이식 서버 설정 (기본 포트 5000)
-        String defaultPort = System.getProperty("moyeotalk.port", "5000");
+        // 접이식 서버 설정 (기본 포트 5001)
+        String defaultPort = System.getProperty("moyeotalk.port", String.valueOf(WireCodec.DEFAULT_PORT));
         JLabel toggleLabel = new JLabel("서버 연결 설정 (localhost:" + defaultPort + ") ▼");
         toggleLabel.setFont(FONT_SMALL);
         toggleLabel.setForeground(TEXT_SECONDARY);
@@ -148,7 +150,7 @@ public class LoginFrame extends JFrame {
             return;
         }
         String host = hostField.getText().trim();
-        int port = 5000;
+        int port = WireCodec.DEFAULT_PORT;
         try {
             port = Integer.parseInt(portField.getText().trim());
         } catch (NumberFormatException ignored) {}

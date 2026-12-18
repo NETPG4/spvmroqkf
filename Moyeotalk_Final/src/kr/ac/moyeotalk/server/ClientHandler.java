@@ -85,6 +85,7 @@ public final class ClientHandler implements Runnable, AutoCloseable {
             // 기존 메시지 삭제 요청을 전달한다.
             case "DELETE_MESSAGE" -> server.rooms.deleteMessage(this, message);
             // 메시지 읽음 처리 요청을 전달한다.
+            case "READ_THROUGH" -> server.rooms.readThrough(this, message);
             case "READ_MESSAGE" -> server.rooms.readMessage(this, message);
             // 방장의 공지 등록·삭제 요청을 전달한다.
             case "SET_NOTICE" -> server.rooms.setNotice(this, message);

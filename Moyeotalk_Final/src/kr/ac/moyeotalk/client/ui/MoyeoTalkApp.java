@@ -129,7 +129,7 @@ public class MoyeoTalkApp extends JFrame {
     private final Set<String> listedRoomsThisRound = new HashSet<>(); // ROOM_LIST 수신 중 본 방
 
     private static class ChatItem {
-        String id;
+        final String id;
         String sender;
         String content;
         String time;
@@ -500,22 +500,7 @@ public class MoyeoTalkApp extends JFrame {
                     String senderId = f4[2];
                     String content = f4[3];
 
-                    if (senderId.equals(myUserId)) {
-                        syncLastOwnMessageId(roomId, msgId);
-                        break;
-                    }
-
-                    String sender = resolveNickname(senderId);
-                    recordLoginMember(sender);
-                    roomNames.putIfAbsent(roomId, roomId);
-                    roomMembers.computeIfAbsent(roomId, k -> new LinkedHashSet<>()).add(sender);
-                    addMessageToRoom(roomId, msgId, sender, content, 0, false);
-
-                    if (roomId.equals(currentRoomId)) {
-                        markMyMessagesAsRead(roomId);
-                        refreshMemberListUI();
-                        sendCommand("/READ_MESSAGE " + roomId + " " + msgId);
-                    }
+                    receiveChat(roomId, msgId, senderId, content);
                 }
                 break;
             }
@@ -523,12 +508,7 @@ public class MoyeoTalkApp extends JFrame {
                 // 서버 응답: 방 ID, 메시지 ID, 발신자 ID, 상품 ID, 기본 기호.
                 String[] f = args.split(" +", 5);
                 if (f.length == 5 && f[3].matches("E0[1-6]")) {
-                    String sender = resolveNickname(f[2]);
-                    boolean mine = f[2].equals(myUserId);
-                    addMessageToRoom(f[0], f[1], sender, f[3], 0, mine);
-                    if (f[0].equals(currentRoomId)) {
-                        sendCommand("/READ_MESSAGE " + f[0] + " " + f[1]);
-                    }
+                    receiveChat(f[0], f[1], f[2], f[3]);
                 }
                 break;
             }
@@ -614,30 +594,18 @@ public class MoyeoTalkApp extends JFrame {
             case "READ":
             case "READ_ACK":
             case "MESSAGE_READ": {
-                // 형식: /MESSAGE_READ 방ID 메시지번호 읽은사람ID 안읽은사람수  (서버가 계산한 값을 그대로 쓴다)
                 String[] f = args.trim().split(" +");
-                String targetRoom = f.length >= 1 && !f[0].isBlank() ? f[0] : currentRoomId;
-                boolean updated = false;
-                if (f.length >= 4) {
-                    List<ChatItem> list = roomMessages.get(targetRoom);
-                    if (list != null) {
-                        for (ChatItem item : list) {
-                            if (!item.isSystem && item.id.equals(f[1])) {
-                                try {
-                                    item.unread = Integer.parseInt(f[3]);
-                                    updated = true;
-                                } catch (NumberFormatException ignored) {
-                                }
-                            }
-                        }
-                    }
+                if (f.length == 4) applyUnreadCounts(f[0], Map.of(f[1], Integer.parseInt(f[3])));
+                break;
+            }
+            case "READ_COUNTS": {
+                // 방을 다시 열었을 때 바뀐 메시지들을 한 번에 그린다.
+                String[] f = args.trim().split(" +");
+                Map<String, Integer> counts = new HashMap<>();
+                for (int i = 1; i + 1 < f.length; i += 2) {
+                    counts.put(f[i], Integer.parseInt(f[i + 1]));
                 }
-                if (updated) {
-                    if (targetRoom.equals(currentRoomId)) renderChatStream();
-                    refreshRoomListUI();
-                } else {
-                    markMyMessagesAsRead(targetRoom); // 형식을 알 수 없는 알림은 예전 방식대로 처리한다.
-                }
+                applyUnreadCounts(f[0], counts);
                 break;
             }
             case "MESSAGE_DELETED":
@@ -832,16 +800,29 @@ public class MoyeoTalkApp extends JFrame {
         return cleaned != null ? cleaned : userIdOrNick.trim();
     }
 
-    private void syncLastOwnMessageId(String roomId, String serverMsgId) {
-        List<ChatItem> list = roomMessages.get(roomId);
-        if (list == null || serverMsgId == null || serverMsgId.isBlank()) return;
-        for (int i = list.size() - 1; i >= 0; i--) {
-            ChatItem item = list.get(i);
-            if (item.isMine && !item.id.equals(serverMsgId)) {
-                item.id = serverMsgId;
-                break;
+    // 내 글도 서버가 확정한 번호와 본문을 함께 추가한다. 연속 전송해도 번호가 뒤섞이지 않는다.
+    private void receiveChat(String roomId, String id, String senderId, String content) {
+        boolean mine = senderId.equals(myUserId);
+        String sender = mine ? myNickname : resolveNickname(senderId);
+        roomNames.putIfAbsent(roomId, roomId);
+        roomMembers.computeIfAbsent(roomId, k -> new LinkedHashSet<>()).add(sender);
+        int unread = Math.max(0, getEffectiveRoomMemberCount(roomId) - 1);
+        addMessageToRoom(roomId, id, sender, content, unread, mine);
+        if (!mine && roomId.equals(currentRoomId)) {
+            sendCommand("/READ_MESSAGE " + roomId + " " + id);
+        }
+    }
+
+    private void applyUnreadCounts(String roomId, Map<String, Integer> counts) {
+        boolean changed = false;
+        for (ChatItem item : roomMessages.getOrDefault(roomId, Collections.emptyList())) {
+            Integer count = counts.get(item.id);
+            if (count != null && count >= 0 && count != item.unread) {
+                item.unread = count;
+                changed = true;
             }
         }
+        if (changed && roomId.equals(currentRoomId)) renderChatStream();
     }
 
     private String cleanNickname(String raw) {
@@ -861,24 +842,6 @@ public class MoyeoTalkApp extends JFrame {
         if (rawNotice == null || rawNotice.isBlank()) return "없음";
         String cleaned = rawNotice.trim().replaceFirst("^u_[0-9a-fA-F]+_\\d+\\s*", "").trim();
         return cleaned.isEmpty() ? "없음" : cleaned;
-    }
-
-    private void markMyMessagesAsRead(String roomId) {
-        List<ChatItem> list = roomMessages.get(roomId);
-        if (list == null) return;
-        boolean changed = false;
-        for (ChatItem item : list) {
-            if (item.isMine && item.unread > 0) {
-                item.unread = 0;
-                changed = true;
-            }
-        }
-        if (changed) {
-            refreshRoomListUI();
-            if (roomId.equals(currentRoomId)) {
-                renderChatStream();
-            }
-        }
     }
 
     // ==================== 1-A. 좌측 세로 아이콘 레일 ====================
@@ -1384,6 +1347,7 @@ public class MoyeoTalkApp extends JFrame {
     private void switchRoom(String roomId) {
         this.currentRoomId = roomId;
         this.currentRoomName = roomNames.getOrDefault(roomId, "채팅방");
+        int missed = roomUnreadBadges.getOrDefault(roomId, 0);
         roomUnreadBadges.put(roomId, 0);
         getCurrentRoomMembers().add(myNickname);
 
@@ -1391,25 +1355,19 @@ public class MoyeoTalkApp extends JFrame {
         updateHeaderStatusText();
         refreshMemberListUI();
 
-        List<ChatItem> list = roomMessages.get(roomId);
-        String targetMsgId = null;
-        if (list != null && !list.isEmpty()) {
-            for (ChatItem item : list) {
-                if (!item.isMine && item.unread > 0) {
-                    item.unread = 0;
-                }
+        // 화면에 도착한 마지막 상대 메시지까지만 읽는다. 이후 도착할 글은 포함하지 않는다.
+        if (missed > 0) {
+            List<ChatItem> list = roomMessages.get(roomId);
+            for (int i = list.size() - 1; i >= 0; i--) {
+                ChatItem item = list.get(i);
                 if (!item.isMine && !item.isSystem && !item.deleted) {
-                    targetMsgId = item.id;
+                    sendCommand("/READ_THROUGH " + roomId + " " + item.id);
+                    break;
                 }
             }
         }
-
         renderChatStream();
         refreshRoomListUI();
-
-        if (targetMsgId != null) {
-            sendCommand("/READ_MESSAGE " + roomId + " " + targetMsgId);
-        }
     }
 
     private void updateHeaderStatusText() {
@@ -1846,13 +1804,12 @@ public class MoyeoTalkApp extends JFrame {
             return;
         }
 
-        String msgId = "m_" + (System.currentTimeMillis() % 100000);
-        int roomCount = getEffectiveRoomMemberCount(currentRoomId);
-        int initialUnread = Math.max(1, roomCount - 1);
-        addMessageToRoom(currentRoomId, msgId, myNickname, text, initialUnread, true);
+        if (isConnected) {
+            sendCommand("/CHAT " + currentRoomId + " " + myUserId + " " + text);
+        } else {
+            addMessageToRoom(currentRoomId, UUID.randomUUID().toString(), myNickname, text, 0, true);
+        }
         inputArea.setText("");
-
-        sendCommand("/CHAT " + currentRoomId + " " + myUserId + " " + text);
     }
 
     private void updateCoinDisplays(int newCoins) {

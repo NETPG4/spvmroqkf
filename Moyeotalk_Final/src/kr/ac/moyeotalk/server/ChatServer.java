@@ -1,5 +1,7 @@
 package kr.ac.moyeotalk.server;
 
+import kr.ac.moyeotalk.common.WireCodec;
+
 import java.io.*;
 import java.net.*;
 import java.util.*;
@@ -11,7 +13,7 @@ import kr.ac.moyeotalk.server.storage.PlayerDataStore;
 
 /** 접속을 받고 연결마다 수신·전송 작업을 배정하는 서버 실행 클래스. */
 public final class ChatServer implements AutoCloseable {
-    public static final int DEFAULT_PORT = 5000;
+    public static final int DEFAULT_PORT = WireCodec.DEFAULT_PORT;
     public static final int MAX_CLIENTS = 50;
     // 로그인 전에는 접속 후 30초, 전송 한 건과 종료 응답에는 5초를 허용한다.
     private static final int LOGIN_TIMEOUT_MS = 30_000;
